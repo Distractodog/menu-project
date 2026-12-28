@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { restaurants } from "./sample-data.ts";
+import { artFor } from "./dish-art.ts";
 import { parseQuery, search, trustedRating } from "./search.ts";
 
 const names = (params: Record<string, string | string[]>) =>
@@ -43,6 +44,17 @@ test("plurals, accents and unrelated dishes", () => {
 
 test("bad input is made safe", () => {
   const q = parseQuery({ food: ["  ramen ", "x"], min: "-5", dollars: "abc", level: "9", mode: "?" });
-  assert.deepEqual(q, { food: "ramen", mode: "drive", maxMin: 1, maxDollars: null, levels: [] });
-  assert.deepEqual(names({}), []);
+  assert.deepEqual(q, { food: "ramen", mode: "drive", maxMin: 5, maxDollars: null, levels: [] });
+});
+
+test("no food typed shows every place, and half a word already matches", () => {
+  assert.equal(names({ min: "60" }).length, restaurants.length);
+  assert.deepEqual(names({ food: "ram" }), names({ food: "ramen" }));
+});
+
+test("dish pictures use the dish first, then the cuisine", () => {
+  assert.equal(artFor("Phở tái noodle soup", "Vietnamese"), "pho");
+  assert.equal(artFor("Green curry with chicken", "Thai"), "curry");
+  assert.equal(artFor("", "Mexican tacos"), "tacos");
+  assert.equal(artFor("Mystery"), "plate");
 });

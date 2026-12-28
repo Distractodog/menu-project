@@ -2,6 +2,7 @@ export type Level = 1 | 2 | 3 | 4;
 
 export type Restaurant = {
   name: string;
+  photo?: string;
   cuisine: string;
   rating: number;
   reviews: number;
@@ -32,6 +33,9 @@ export type Result = {
 
 export const WEIGHTS = { menu: 50, reviews: 35, time: 15 };
 
+// Slider ends, also applied to shared links.
+export const LIMITS = { minutes: [5, 60], dollars: [5, 100] } as const;
+
 // Used only when a place has no per-person price.
 const LEVEL_DOLLARS: Record<Level, number> = { 1: 12, 2: 24, 3: 45, 4: 80 };
 
@@ -57,9 +61,10 @@ function matchFood(place: Restaurant, wanted: string[]) {
   const options = place.menu?.length ? place.menu : [null];
   let best = { share: 0, dish: null as [string, number] | null };
   for (const dish of options) {
-    const have = new Set(words(`${dish?.[0] ?? ""} ${place.cuisine}`));
-    if (!have.has(wanted[wanted.length - 1])) continue;
-    const share = wanted.filter((w) => have.has(w)).length / wanted.length;
+    const have = words(`${dish?.[0] ?? ""} ${place.cuisine}`);
+    const has = (w: string) => have.some((word) => word.startsWith(w)); // Matches while still typing
+    if (!has(wanted[wanted.length - 1])) continue;
+    const share = wanted.filter(has).length / wanted.length;
     if (share > best.share) best = { share, dish };
   }
   return best;
@@ -74,10 +79,10 @@ export function search(places: Restaurant[], q: Query) {
   const wanted = words(q.food);
   const results: Result[] = [];
   const missed = { time: 0, price: 0, noDelivery: 0 };
-  if (!wanted.length) return { results, missed };
 
   for (const place of places) {
-    const { share, dish } = matchFood(place, wanted);
+    // No food typed means browsing: every place counts.
+    const { share, dish } = wanted.length ? matchFood(place, wanted) : { share: 1, dish: null };
     if (!share) continue;
 
     if (q.mode === "delivery" && !place.delivers) {
@@ -129,8 +134,8 @@ export function parseQuery(params: Params): Query {
   return {
     food: one("food").trim().slice(0, 80),
     mode: one("mode") === "delivery" ? "delivery" : "drive",
-    maxMin: whole(one("min"), 1, 120) ?? (one("mode") === "delivery" ? 45 : 20),
-    maxDollars: whole(one("dollars"), 1, 1000),
+    maxMin: whole(one("min"), ...LIMITS.minutes) ?? (one("mode") === "delivery" ? 45 : 30),
+    maxDollars: whole(one("dollars"), ...LIMITS.dollars),
     levels: ([1, 2, 3, 4] as const).filter((l) => all("level").includes(String(l))),
   };
 }
