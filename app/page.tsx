@@ -22,12 +22,16 @@ export default function Page() {
   );
 }
 
+function showResults() {
+  document.getElementById("results")?.scrollIntoView();
+}
+
 function FinderFromUrl() {
   const params = useSearchParams();
-  // A shared link to results renders after the browser's own jump, so jump again.
+  // Results render after the browser's and router's own jump, so jump again.
   useEffect(() => {
-    if (location.hash === "#results") document.getElementById("results")?.scrollIntoView();
-  }, []);
+    if (location.hash === "#results") showResults();
+  }, [params]);
   return <Finder q={parseQuery(Object.fromEntries([...params.keys()].map((k) => [k, params.getAll(k)])))} />;
 }
 
@@ -65,7 +69,8 @@ function SearchCheck({ q, count }: { q: Query; count: number | null }) {
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = [...new FormData(event.currentTarget)].map(([k, v]) => [k, String(v)]);
-    router.push(`?${new URLSearchParams(fields)}#results`);
+    router.push(`?${new URLSearchParams(fields)}#results`, { scroll: false });
+    showResults(); // The same search again changes nothing in the URL
   }
   return (
     <form className="check" id="search" role="search" onSubmit={submit}>
